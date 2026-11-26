@@ -18,7 +18,7 @@ public class GlobalExceptionHandler {
     @ExceptionHandler(BusinessException.class)
     public ResponseEntity<ApiError> handleBusiness(BusinessException ex, HttpServletRequest req) {
         HttpStatus status = switch (ex.getErrorCode()) {
-            case "ACCOUNT_NOT_FOUND" -> HttpStatus.NOT_FOUND;
+            case "ACCOUNT_NOT_FOUND", "PAYEE_NOT_FOUND" -> HttpStatus.NOT_FOUND;
             case "NOT_ACCOUNT_OWNER", "NO_CUSTOMER_REF" -> HttpStatus.FORBIDDEN;
             case "AML_BLOCKED" -> HttpStatus.UNPROCESSABLE_ENTITY;
             case "AML_HELD" -> HttpStatus.ACCEPTED;

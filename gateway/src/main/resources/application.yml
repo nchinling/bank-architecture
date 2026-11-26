@@ -44,6 +44,14 @@ spring:
                 - Path=/api/v1/payments/**
               filters:
                 - StripPrefix=2
+            # Saved payees live in payment-service but under a distinct path, so
+            # they need their own route (routes match by path prefix).
+            - id: payee-service
+              uri: ${PAYMENT_URI:http://localhost:8085}
+              predicates:
+                - Path=/api/v1/payees/**
+              filters:
+                - StripPrefix=2
             - id: ai-service
               uri: ${AI_URI:http://localhost:8086}
               predicates:
