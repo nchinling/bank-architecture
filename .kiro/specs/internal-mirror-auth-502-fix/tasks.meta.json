@@ -1,0 +1,190 @@
+{
+  "pbtResults": {
+    "1. Write bug-condition exploration tests for payment-service `/internal/**` (BEFORE the fix)": {
+      "status": "passed",
+      "failingExample": "Bug-condition exploration tests FAILED with HTTP 401 as expected on the UNFIXED code, confirming the auth gap (Property 1 counterexample).\n\nCase 1 - createReachableWithoutToken: POST /internal/accounts (valid body, NO bearer)\n  expected: 2xx (200/201); actual: 401\n  AssertionError: Range for response status value 401 expected:<SUCCESSFUL> but was:<CLIENT_ERROR>\n  Response header: WWW-Authenticate: \"Bearer\"\n\nCase 2 - deleteReachableWithoutToken: DELETE /internal/accounts/ACC-EXPLORE-1 (NO bearer)\n  expected: 204; actual: 401\n  AssertionError: Status expected:<204> but was:<401>\n  Response header: WWW-Authenticate: \"Bearer\"\n\nRoot cause confirmed: /internal/** falls under the shared ResourceServerSecurityConfig .anyRequest().authenticated() chain, so the token-less service-to-service call is rejected with 401 before InternalAccountController is reached; the mirror client surfaces this as 502 MIRROR_UNAVAILABLE. NO production code was changed.",
+      "lastRunTimestamp": 1796022970572
+    }
+  },
+  "executionHistory": {
+    "1. Write bug-condition exploration tests for payment-service `/internal/**` (BEFORE the fix)": [
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796022779801
+      },
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796022792428
+      },
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796023047276
+      }
+    ],
+    "2. Write the over-permit guard test (BEFORE the fix, passes on unfixed code)": [
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796022780731
+      },
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796022793406
+      },
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796027192902
+      }
+    ],
+    "3.1 Validation-outcome preservation tests (`OpenAccountService` untouched)": [
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796022780853
+      },
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796022794824
+      },
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796023048415
+      }
+    ],
+    "3.2 Genuine-outage preservation test (dual-write rollback, no orphan)": [
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796022780994
+      },
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796022796166
+      },
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796023050054
+      }
+    ],
+    "3.3 `PaymentMirrorRestClient` baseline logging/mapping test": [
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796022781101
+      },
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796022796971
+      },
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796023050788
+      }
+    ],
+    "4.1 PRIMARY — add `InternalEndpointSecurityConfig` to payment-service": [
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796022781205
+      },
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796027198554
+      },
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796027590145
+      }
+    ],
+    "4.2 SECONDARY — richer bounded logging in account-service `PaymentMirrorRestClient`": [
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796022781318
+      },
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796027199474
+      },
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796027591287
+      }
+    ],
+    "5. Fix-checking — re-run the payment-service exploration tests (now green)": [
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796022781402
+      },
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796027598835
+      },
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796027710467
+      }
+    ],
+    "6. Preservation-checking — re-run the account-service preservation tests (still green)": [
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796022781483
+      },
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796027598143
+      },
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796027711287
+      }
+    ],
+    "8. Final verification checkpoint": [
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796022781615
+      },
+      {
+        "executionId": "1e379c02-469b-4dab-9fb7-d131b3e15653",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796028545337
+      }
+    ],
+    "3. Write preservation tests for account-service mirror behaviour (BEFORE the fix)": [
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796023050870
+      }
+    ],
+    "4. Apply the fix": [
+      {
+        "executionId": "7d0cac97-c06c-4c4c-84c6-05ec068bf9d3",
+        "chatSessionId": "sess_368bb662-a6aa-48d3-9fcc-302cb429bbef",
+        "timestamp": 1796027591430
+      }
+    ]
+  }
+}

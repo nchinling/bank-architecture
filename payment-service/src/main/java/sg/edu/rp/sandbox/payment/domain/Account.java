@@ -44,6 +44,21 @@ public class Account {
     protected Account() {
     }
 
+    /**
+     * Creates a mirror account row for the account-service dual-write
+     * (open-account flow). Transfers only ever load existing rows, so this
+     * constructor exists solely to let the internal mirror endpoint insert a
+     * new account without touching the transfer path.
+     */
+    public Account(String accountNumber, String customerRef, String currency,
+                   BigDecimal balance, String status) {
+        this.accountNumber = accountNumber;
+        this.customerRef = customerRef;
+        this.currency = currency;
+        this.balance = balance;
+        this.status = status;
+    }
+
     public Long getId() {
         return id;
     }

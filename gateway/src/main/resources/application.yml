@@ -32,6 +32,18 @@ spring:
                 - Path=/api/v1/accounts/**
               filters:
                 - StripPrefix=2
+            - id: catalogue-service
+              uri: ${ACCOUNT_URI:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/catalogue/**
+              filters:
+                - StripPrefix=2
+            - id: cards-service
+              uri: ${ACCOUNT_URI:http://localhost:8083}
+              predicates:
+                - Path=/api/v1/cards/**
+              filters:
+                - StripPrefix=2
             - id: transaction-service
               uri: ${TRANSACTION_URI:http://localhost:8084}
               predicates:

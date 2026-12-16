@@ -10,4 +10,6 @@ public interface AccountRepository extends JpaRepository<Account, Long> {
     List<Account> findByCustomerRef(String customerRef);
 
     Optional<Account> findByAccountNumber(String accountNumber);
+
+    boolean existsByAccountNumber(String accountNumber);
 }

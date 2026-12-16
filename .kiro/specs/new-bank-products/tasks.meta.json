@@ -1,0 +1,456 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1.1 Add jqwik test dependency and Surefire config to account-service `pom.xml`": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746201639
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746212438
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795747514376
+      }
+    ],
+    "2.1 Create `ProductProperties` `@ConfigurationProperties(prefix = \"products\")` bean": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746202531
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746216377
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795747515578
+      }
+    ],
+    "2.2 Add the `products:` and `payment.internal.base-url` blocks to account-service `application.yml`": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746202631
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795747527370
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795747659634
+      }
+    ],
+    "3.1 Create Flyway migration `V5__create_issued_cards.sql` in account-service": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746202703
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746217767
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795747516531
+      }
+    ],
+    "3.2 Create the `IssuedCard` JPA entity": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746202774
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795747528293
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795747660594
+      }
+    ],
+    "3.3 Create the `CardRepository`": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746202921
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795747689372
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795753238427
+      }
+    ],
+    "4.1 Add idempotent mirror create/delete to payment-service account domain + service": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746203001
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746218471
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795747517654
+      }
+    ],
+    "4.2 Create `InternalAccountController` (`/internal/accounts`) in payment-service": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746203086
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795747529689
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795747662001
+      }
+    ],
+    "5.1 Create `PaymentMirrorClient` (RestClient wrapper)": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746203205
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795747690277
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795753239260
+      }
+    ],
+    "6. Checkpoint - persistence and wiring foundation": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746203277
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795753243941
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795762309872
+      }
+    ],
+    "7.1 Create `CatalogueService` and the `CatalogueEntry`/`CatalogueResponse` shape": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746203344
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795762315064
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795762448912
+      }
+    ],
+    "7.2 Create `CatalogueController` (`GET /catalogue`)": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746203410
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795762455342
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795762626367
+      }
+    ],
+    "8.1 Implement account-number generation in `ACC-dddd` format, unique across both services": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746203496
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795762315911
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795762449914
+      }
+    ],
+    "8.2 Implement `OpenAccountService.open(...)` with validation, eligibility, and Option A dual-write": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746203577
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795762456746
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795762628535
+      }
+    ],
+    "9.1 Add `OpenAccountRequest` record and the `POST /accounts` handler": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746203651
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795747535189
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795747663147
+      }
+    ],
+    "10.1 Implement `CardService`": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746203731
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795762457378
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795762627743
+      }
+    ],
+    "10.2 Add `ApplyCardRequest` and `CardResponse` records with masking in `from()`": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746203810
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795762635003
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795763623719
+      }
+    ],
+    "10.3 Create `CardController` (`POST /cards`, `GET /cards`, `GET /cards/{cardRef}`)": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746203920
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795763624671
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795763704968
+      }
+    ],
+    "11.1 Add the new error-code → HTTP mappings": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746203983
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795747530380
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795747663891
+      }
+    ],
+    "12.1 Add `catalogue-service` and `cards-service` routes to `gateway/src/main/resources/application.yml`": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746204045
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795747691285
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795753237714
+      }
+    ],
+    "13. Checkpoint - full apply/open flows wired end to end": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746204109
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795763710306
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795763772452
+      }
+    ],
+    "15. Final checkpoint - ensure the full suite is green": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795746204191
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795763777540
+      },
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795763876376
+      }
+    ],
+    "1. Set up the property-testing harness in account-service": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795747514513
+      }
+    ],
+    "2. Product configuration (ProductProperties + application.yml)": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795747659738
+      }
+    ],
+    "4. payment-service internal mirror endpoint (dual-write target)": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795747662088
+      }
+    ],
+    "9. Extend `AccountController` with `POST /accounts`": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795747663250
+      }
+    ],
+    "11. Extend account-service `GlobalExceptionHandler`": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795747664021
+      }
+    ],
+    "12. Gateway routes for catalogue and cards": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795753237847
+      }
+    ],
+    "3. `issued_cards` persistence (migration, entity, repository)": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795753238536
+      }
+    ],
+    "5. account-service `PaymentMirrorClient`": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795753239371
+      }
+    ],
+    "7. Catalogue domain (service, controller, DTO)": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795762626476
+      }
+    ],
+    "8. Open-account domain (OpenAccountService + dual-write)": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795762628656
+      }
+    ],
+    "10. Card domain (service, controller, DTOs, masking)": [
+      {
+        "executionId": "17072c9b-4c4c-4bd5-b16a-3bdd9176f8b6",
+        "chatSessionId": "sess_a3ef8e79-0a98-48b6-b4aa-a79bcfe98b02",
+        "timestamp": 1795763705108
+      }
+    ]
+  }
+}

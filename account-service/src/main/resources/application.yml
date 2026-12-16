@@ -45,6 +45,36 @@ sandbox:
     issuer-uri: ${SANDBOX_ISSUER_URI:http://localhost:8080/realms/digital-bank}
     customer-claim: customer_ref
 
+# Product catalogue and per-product tunables (ProductProperties, prefix "products").
+# Per Scope Decision 9 and Req 3.10/4.3, no monetary value is hard-coded in business
+# logic; all defaults below are env-overridable sandbox demo values.
+products:
+  treasures:
+    eligibility-threshold: ${TREASURES_ELIGIBILITY_THRESHOLD:100000.00}  # SGD, DECIMAL(19,2) (Req 3.10, 1.4)
+  cards:
+    cashback:
+      product-code: CARD_CASHBACK
+      display-name: "Cashback Credit Card"
+      reward-type: CASHBACK
+      default-credit-limit: ${CASHBACK_DEFAULT_LIMIT:5000.00}            # Req 4.3 (0.01..9999999999999999.99)
+    miles:
+      product-code: CARD_MILES
+      display-name: "Miles Credit Card"
+      reward-type: MILES
+      default-credit-limit: ${MILES_DEFAULT_LIMIT:8000.00}
+  deposit:
+    investment:
+      product-code: INVESTMENT
+      display-name: "Investment Account"
+    treasures:
+      product-code: TREASURES
+      display-name: "Treasures Account"
+
+# PaymentMirrorClient target for the open-account dual-write (Req 2.2).
+payment:
+  internal:
+    base-url: ${PAYMENT_INTERNAL_URL:http://localhost:8085}
+
 management:
   endpoints:
     web:

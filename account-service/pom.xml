@@ -14,6 +14,15 @@
     <name>account-service</name>
     <description>Accounts and balances</description>
 
+    <properties>
+        <!--
+          jqwik pinned below 1.10.0 on purpose. jqwik 1.10.0 (2026-05-25) was reported
+          to ship a payload aimed at AI coding agents; 1.9.3 is the last known-good
+          release before that and is a stable JUnit 5 platform property-testing engine.
+        -->
+        <jqwik.version>1.9.3</jqwik.version>
+    </properties>
+
     <dependencies>
         <dependency>
             <groupId>sg.edu.rp.sandbox</groupId>
@@ -74,6 +83,13 @@
             <artifactId>h2</artifactId>
             <scope>test</scope>
         </dependency>
+        <!-- Property-based testing on the JUnit 5 platform. -->
+        <dependency>
+            <groupId>net.jqwik</groupId>
+            <artifactId>jqwik</artifactId>
+            <version>${jqwik.version}</version>
+            <scope>test</scope>
+        </dependency>
     </dependencies>
 
     <build>
@@ -81,6 +97,23 @@
             <plugin>
                 <groupId>org.springframework.boot</groupId>
                 <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+            <!--
+              Ensure Surefire runs BOTH the JUnit Jupiter engine (unit/web-slice/integration
+              tests) and the jqwik engine (property tests). The explicit includes cover the
+              Jupiter naming conventions (*Test.java, *Tests.java) and the jqwik property
+              classes (*Properties.java) added for the new-bank-products correctness suite.
+            -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-surefire-plugin</artifactId>
+                <configuration>
+                    <includes>
+                        <include>**/*Test.java</include>
+                        <include>**/*Tests.java</include>
+                        <include>**/*Properties.java</include>
+                    </includes>
+                </configuration>
             </plugin>
         </plugins>
     </build>
