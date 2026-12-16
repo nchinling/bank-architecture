@@ -7,6 +7,7 @@ import sg.edu.rp.sandbox.ai.categorize.StubCategorizationService;
 import sg.edu.rp.sandbox.ai.confirm.ConfirmationTokenService;
 import sg.edu.rp.sandbox.ai.config.AiProperties;
 import sg.edu.rp.sandbox.ai.llm.LlmClient;
+import sg.edu.rp.sandbox.ai.safr.StubSafrClient;
 import sg.edu.rp.sandbox.ai.tools.ToolDispatcher;
 import sg.edu.rp.sandbox.ai.tools.ToolRegistry;
 
@@ -59,12 +60,24 @@ final class OrchestratorTestSupport {
     /** Orchestrator with explicit properties (so tests can enable transfers). */
     static DefaultChatOrchestrator orchestrator(LlmClient llm, StubBankingApiClient banking,
                                                 AiProperties props) {
+        return orchestrator(llm, banking, props, new StubSafrClient());
+    }
+
+    /**
+     * Orchestrator with an explicit {@link StubSafrClient} so tests can force the
+     * SAFR outcome (default: APPROVED, which keeps the existing confirmed-transfer
+     * tests reaching {@code makeTransfer}).
+     */
+    static DefaultChatOrchestrator orchestrator(LlmClient llm, StubBankingApiClient banking,
+                                                AiProperties props, StubSafrClient safrClient) {
         ToolRegistry registry = new ToolRegistry();
         ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+        // The dispatcher is guarded by the same SAFR stub the orchestrator uses, so reads
+        // are genuinely validated (default: APPROVED) before reaching the banking stub.
         ToolDispatcher dispatcher = new ToolDispatcher(registry, banking,
-                new StubCategorizationService(), mapper);
+                new StubCategorizationService(), mapper, safrClient, props);
         ConfirmationTokenService tokenService = confirmationTokenService(props);
         return new DefaultChatOrchestrator(llm, dispatcher, registry,
-                systemPromptProvider(), props, banking, tokenService, mapper);
+                systemPromptProvider(), props, banking, tokenService, mapper, safrClient);
     }
 }

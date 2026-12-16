@@ -6,18 +6,27 @@ import org.junit.jupiter.api.Test;
 import sg.edu.rp.sandbox.ai.banking.AccessToken;
 import sg.edu.rp.sandbox.ai.banking.StubBankingApiClient;
 import sg.edu.rp.sandbox.ai.categorize.StubCategorizationService;
+import sg.edu.rp.sandbox.ai.config.AiProperties;
 import sg.edu.rp.sandbox.ai.dto.SpendingCategory;
 import sg.edu.rp.sandbox.ai.llm.LlmToolCall;
+import sg.edu.rp.sandbox.ai.safr.StubSafrClient;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Task 5.4 - unit tests for tool argument parsing and dispatch mapping.
+ *
+ * <p>Each read is validated by SAFR before the gateway is called. These tests wire an
+ * approving {@link StubSafrClient} (the default), so the existing assertions (gateway
+ * called, data returned) still hold - SAFR approving is the precondition for the read.
  */
 class ToolDispatcherTest {
 
+    private static final String SUBJECT = "user-1";
+
     private StubBankingApiClient banking;
     private StubCategorizationService categorizer;
+    private StubSafrClient safr;
     private ToolDispatcher dispatcher;
     private final AccessToken token = AccessToken.of("user-token-abc");
 
@@ -25,14 +34,15 @@ class ToolDispatcherTest {
     void setUp() {
         banking = new StubBankingApiClient();
         categorizer = new StubCategorizationService().withFixedCategory(SpendingCategory.FOOD_AND_DINING);
+        safr = new StubSafrClient();
         dispatcher = new ToolDispatcher(new ToolRegistry(), banking, categorizer,
-                new ObjectMapper().findAndRegisterModules());
+                new ObjectMapper().findAndRegisterModules(), safr, new AiProperties());
     }
 
     @Test
     void getAccountsDispatchesToClient() {
         ToolResult result = dispatcher.dispatch(
-                new LlmToolCall("c1", "getAccounts", "{}"), token);
+                new LlmToolCall("c1", "getAccounts", "{}"), token, SUBJECT);
 
         assertThat(result.error()).isFalse();
         assertThat(result.content()).contains("ACC-1001");
@@ -43,7 +53,7 @@ class ToolDispatcherTest {
     @Test
     void getAccountMapsAccountNumberArg() {
         ToolResult result = dispatcher.dispatch(
-                new LlmToolCall("c2", "getAccount", "{\"accountNumber\":\"ACC-1002\"}"), token);
+                new LlmToolCall("c2", "getAccount", "{\"accountNumber\":\"ACC-1002\"}"), token, SUBJECT);
 
         assertThat(result.error()).isFalse();
         assertThat(result.content()).contains("ACC-1002");
@@ -55,7 +65,7 @@ class ToolDispatcherTest {
         ToolResult result = dispatcher.dispatch(
                 new LlmToolCall("c3", "getTransactions",
                         "{\"accountNumber\":\"ACC-1001\",\"from\":\"2026-09-01T00:00:00Z\",\"to\":\"2026-09-30T00:00:00Z\"}"),
-                token);
+                token, SUBJECT);
 
         assertThat(result.error()).isFalse();
         assertThat(result.content()).contains("TXN-1");
@@ -65,7 +75,7 @@ class ToolDispatcherTest {
     @Test
     void categorizeSpendingFetchesThenCategorizes() {
         ToolResult result = dispatcher.dispatch(
-                new LlmToolCall("c4", "categorizeSpending", "{\"accountNumber\":\"ACC-1001\"}"), token);
+                new LlmToolCall("c4", "categorizeSpending", "{\"accountNumber\":\"ACC-1001\"}"), token, SUBJECT);
 
         assertThat(result.error()).isFalse();
         assertThat(result.content()).contains("FOOD_AND_DINING");
@@ -77,7 +87,7 @@ class ToolDispatcherTest {
     @Test
     void malformedArgsProduceToolErrorNotException() {
         ToolResult result = dispatcher.dispatch(
-                new LlmToolCall("c5", "getAccount", "{ this is not json"), token);
+                new LlmToolCall("c5", "getAccount", "{ this is not json"), token, SUBJECT);
 
         assertThat(result.error()).isTrue();
         assertThat(result.content()).containsIgnoringCase("malformed");
@@ -86,7 +96,7 @@ class ToolDispatcherTest {
     @Test
     void missingRequiredArgProducesToolError() {
         ToolResult result = dispatcher.dispatch(
-                new LlmToolCall("c6", "getAccount", "{}"), token);
+                new LlmToolCall("c6", "getAccount", "{}"), token, SUBJECT);
 
         assertThat(result.error()).isTrue();
         assertThat(result.content()).contains("accountNumber");
@@ -95,7 +105,7 @@ class ToolDispatcherTest {
     @Test
     void unknownToolProducesToolError() {
         ToolResult result = dispatcher.dispatch(
-                new LlmToolCall("c7", "makeTransfer", "{\"amount\":100}"), token);
+                new LlmToolCall("c7", "makeTransfer", "{\"amount\":100}"), token, SUBJECT);
 
         assertThat(result.error()).isTrue();
         assertThat(result.content()).containsIgnoringCase("unknown");
@@ -107,7 +117,7 @@ class ToolDispatcherTest {
     void gatewayFailureBecomesToolErrorNotException() {
         banking.forceStatus(403, "FORBIDDEN", "That account isn't one of yours.");
         ToolResult result = dispatcher.dispatch(
-                new LlmToolCall("c8", "getAccount", "{\"accountNumber\":\"ACC-9999\"}"), token);
+                new LlmToolCall("c8", "getAccount", "{\"accountNumber\":\"ACC-9999\"}"), token, SUBJECT);
 
         assertThat(result.error()).isTrue();
         assertThat(result.content()).contains("isn't one of yours");

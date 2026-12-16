@@ -3,6 +3,8 @@ package sg.edu.rp.sandbox.ai.config;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.NestedConfigurationProperty;
 
+import java.time.Duration;
+
 /**
  * Strongly-typed binding for the {@code ai.*} configuration keys.
  *
@@ -47,6 +49,9 @@ public class AiProperties {
 
     @NestedConfigurationProperty
     private Confirmation confirmation = new Confirmation();
+
+    @NestedConfigurationProperty
+    private Safr safr = new Safr();
 
     /** Value sent as the {@code X-Sandbox-Key} header on outbound gateway calls. */
     private String sandboxKey = "demo-key-123";
@@ -115,6 +120,14 @@ public class AiProperties {
         this.sandboxKey = sandboxKey;
     }
 
+    public Safr getSafr() {
+        return safr;
+    }
+
+    public void setSafr(Safr safr) {
+        this.safr = safr;
+    }
+
     /** Gateway (banking API) configuration. */
     public static class Gateway {
         /** Base URL of the gateway API, default {@code http://localhost:8081/api/v1}. */
@@ -126,6 +139,78 @@ public class AiProperties {
 
         public void setBaseUrl(String baseUrl) {
             this.baseUrl = baseUrl;
+        }
+    }
+
+    /**
+     * SAFR (Safeguards for Agentic Finance at Runtime) client configuration. The
+     * agent routes every guarded action through SAFR and fails closed; these values
+     * configure how it reaches SAFR. The agent credential is backend-only and never
+     * logged.
+     */
+    public static class Safr {
+        /**
+         * SAFR base URL, default {@code http://localhost:8090/api/v1}. SAFR runs on
+         * port 8090 and exposes its validate endpoint under {@code /api/v1}, so this
+         * base URL already includes {@code /api/v1} (mirroring the gateway base URL);
+         * the client appends {@code /validate}.
+         */
+        private String baseUrl = "http://localhost:8090/api/v1";
+
+        /**
+         * The agent's SAFR credential, presented in the body of every
+         * {@code Validation_Request} (Requirement 16.1). Sourced from the environment
+         * and empty by default; it is a secret and never logged.
+         */
+        private String agentCredential = "";
+
+        /**
+         * The agent-enforced validation timeout. Default 5 seconds; the documented
+         * bound is 1..30 seconds (Requirement 11.4) and {@code SafrClient} clamps an
+         * out-of-range value back to the 5 s default. A SAFR response slower than this
+         * is treated as a timeout and fails closed.
+         */
+        private Duration validationTimeout = Duration.ofSeconds(5);
+
+        /**
+         * The agent's configured mandate reference, sent on every
+         * {@code Validation_Request} (Requirements 16.2, 16.6). The AI agent has no
+         * existing mandate concept, so this is a single configured reference the agent
+         * presents for all requests; empty by default and sourced from the environment.
+         * Tasks 18.1/18.2 read this when building requests.
+         */
+        private String mandateRef = "";
+
+        public String getBaseUrl() {
+            return baseUrl;
+        }
+
+        public void setBaseUrl(String baseUrl) {
+            this.baseUrl = baseUrl;
+        }
+
+        public String getAgentCredential() {
+            return agentCredential;
+        }
+
+        public void setAgentCredential(String agentCredential) {
+            this.agentCredential = agentCredential;
+        }
+
+        public Duration getValidationTimeout() {
+            return validationTimeout;
+        }
+
+        public void setValidationTimeout(Duration validationTimeout) {
+            this.validationTimeout = validationTimeout;
+        }
+
+        public String getMandateRef() {
+            return mandateRef;
+        }
+
+        public void setMandateRef(String mandateRef) {
+            this.mandateRef = mandateRef;
         }
     }
 

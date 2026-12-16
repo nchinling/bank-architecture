@@ -17,6 +17,8 @@ import sg.edu.rp.sandbox.ai.categorize.CategorizationService;
 import sg.edu.rp.sandbox.ai.categorize.StubCategorizationService;
 import sg.edu.rp.sandbox.ai.llm.LlmClient;
 import sg.edu.rp.sandbox.ai.llm.StubLlmClient;
+import sg.edu.rp.sandbox.ai.safr.SafrClient;
+import sg.edu.rp.sandbox.ai.safr.StubSafrClient;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -83,6 +85,15 @@ class ChatControllerWebTest {
         @Primary
         CategorizationService stubCategorizationService() {
             return new StubCategorizationService();
+        }
+
+        @Bean
+        @Primary
+        SafrClient stubSafrClient() {
+            // SAFR guards every read (Task 18.2). Default outcome is APPROVED so the
+            // read reaches the stubbed banking gateway and the grounded reply assertion
+            // holds - no network I/O, mirroring the other stub seams.
+            return new StubSafrClient();
         }
     }
 
