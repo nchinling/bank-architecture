@@ -14,5 +14,9 @@ ai:
   sandbox-key: demo-key-123
   gateway:
     base-url: http://localhost:8081/api/v1
+  # Point SAFR at a loopback port nothing listens on so AgentBootstrap's startup
+  # attempt fails fast (connection refused) and is deferred - no test hangs, no network.
+  safr:
+    base-url: http://127.0.0.1:1/api/v1
   openai:
     api-key: ""

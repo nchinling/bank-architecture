@@ -3,6 +3,9 @@ package sg.edu.rp.sandbox.ai.config;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.NestedConfigurationProperty;
 
+import java.math.BigDecimal;
+import java.time.Duration;
+
 /**
  * Strongly-typed binding for the {@code ai.*} configuration keys.
  *
@@ -47,6 +50,9 @@ public class AiProperties {
 
     @NestedConfigurationProperty
     private Confirmation confirmation = new Confirmation();
+
+    @NestedConfigurationProperty
+    private Safr safr = new Safr();
 
     /** Value sent as the {@code X-Sandbox-Key} header on outbound gateway calls. */
     private String sandboxKey = "demo-key-123";
@@ -115,6 +121,14 @@ public class AiProperties {
         this.sandboxKey = sandboxKey;
     }
 
+    public Safr getSafr() {
+        return safr;
+    }
+
+    public void setSafr(Safr safr) {
+        this.safr = safr;
+    }
+
     /** Gateway (banking API) configuration. */
     public static class Gateway {
         /** Base URL of the gateway API, default {@code http://localhost:8081/api/v1}. */
@@ -126,6 +140,182 @@ public class AiProperties {
 
         public void setBaseUrl(String baseUrl) {
             this.baseUrl = baseUrl;
+        }
+    }
+
+    /**
+     * SAFR (Safeguards for Agentic Finance at Runtime) client configuration. The
+     * agent routes every guarded action through SAFR and fails closed; these values
+     * configure how it reaches SAFR. The agent credential is backend-only and never
+     * logged.
+     */
+    public static class Safr {
+        /**
+         * SAFR base URL, default {@code http://localhost:8090/api/v1}. SAFR runs on
+         * port 8090 and exposes its validate endpoint under {@code /api/v1}, so this
+         * base URL already includes {@code /api/v1} (mirroring the gateway base URL);
+         * the client appends {@code /validate}.
+         */
+        private String baseUrl = "http://localhost:8090/api/v1";
+
+        /**
+         * The agent's SAFR credential, presented in the body of every
+         * {@code Validation_Request} (Requirement 16.1). Sourced from the environment
+         * and empty by default; it is a secret and never logged.
+         */
+        private String agentCredential = "";
+
+        /**
+         * The agent-enforced validation timeout. Default 5 seconds; the documented
+         * bound is 1..30 seconds (Requirement 11.4) and {@code SafrClient} clamps an
+         * out-of-range value back to the 5 s default. A SAFR response slower than this
+         * is treated as a timeout and fails closed.
+         */
+        private Duration validationTimeout = Duration.ofSeconds(5);
+
+        /**
+         * @deprecated As of the agent-consent-broker feature, a single fixed mandate
+         *     reference is no longer sent on guarded calls. Each guarded action now
+         *     validates against the <em>requesting user's own</em> mandate: the proxy
+         *     request carries no {@code mandateRef}, so SAFR resolves the active mandate
+         *     by {@code (userId, agentId)} via its {@code findActive} path (Requirement
+         *     6.2). The field is retained only for configuration-binding backward
+         *     compatibility ({@code ai.safr.mandate-ref}) and is never read on the
+         *     request path.
+         */
+        @Deprecated
+        private String mandateRef = "";
+
+        /**
+         * The agent id this service registers with (and operates as) in SAFR. Default
+         * {@code agent-ai-assistant}. On startup {@code AgentBootstrap} ensures an agent
+         * with this id exists; the resolved id (which may differ when a fresh id is
+         * minted after a restart) is held in {@code AgentIdentity}.
+         */
+        private String agentId = "agent-ai-assistant";
+
+        /**
+         * Human-readable agent name sent on registration ({@code POST /admin/agents}).
+         * Default {@code RP Digital Bank AI Assistant}.
+         */
+        private String agentName = "RP Digital Bank AI Assistant";
+
+        /**
+         * How long a signed consent mandate is valid, measured from the moment of
+         * consent. Default {@code P3M} (three months). Held as an ISO-8601 period
+         * <em>string</em> (e.g. {@code P3M}, {@code P90D}) and parsed with
+         * {@link java.time.Period#parse(CharSequence)} at the point of use (mandate
+         * signing, a part-2 concern), so a malformed override surfaces there rather
+         * than at binding time.
+         */
+        private String mandateExpiry = "P3M";
+
+        /**
+         * The agent's SAFR boundary per-transaction limit, in the account currency
+         * (SGD). Default {@code 500}. Applied idempotently on bootstrap via
+         * {@code PUT /admin/agents/{id}/boundary}.
+         */
+        private BigDecimal perTransactionLimit = new BigDecimal("500");
+
+        /**
+         * The agent's SAFR boundary daily cumulative limit, in the account currency
+         * (SGD). Default {@code 2000}. Applied idempotently on bootstrap via
+         * {@code PUT /admin/agents/{id}/boundary}.
+         */
+        private BigDecimal dailyLimit = new BigDecimal("2000");
+
+        /**
+         * Selects the SAFR integration model. When {@code true} (the default), the
+         * agent routes every guarded banking call through SAFR's proxy endpoint
+         * {@code POST /proxy/execute}: SAFR validates and, on APPROVED, forwards the
+         * call to the bank gateway itself and returns the bank payload. This is the
+         * single-validation "proxy model" and makes {@code SafrProxyBankingApiClient}
+         * the active {@link sg.edu.rp.sandbox.ai.banking.BankingApiClient}. When
+         * {@code false}, the legacy direct-to-gateway {@code GatewayBankingApiClient}
+         * is used instead (the old "advisor" model where the agent called the bank
+         * itself). Exactly one {@code BankingApiClient} bean is active for either value
+         * (see the {@code @ConditionalOnProperty} annotations on the two clients).
+         */
+        private boolean proxyEnabled = true;
+
+        public String getBaseUrl() {
+            return baseUrl;
+        }
+
+        public void setBaseUrl(String baseUrl) {
+            this.baseUrl = baseUrl;
+        }
+
+        public boolean isProxyEnabled() {
+            return proxyEnabled;
+        }
+
+        public void setProxyEnabled(boolean proxyEnabled) {
+            this.proxyEnabled = proxyEnabled;
+        }
+
+        public String getAgentCredential() {
+            return agentCredential;
+        }
+
+        public void setAgentCredential(String agentCredential) {
+            this.agentCredential = agentCredential;
+        }
+
+        public Duration getValidationTimeout() {
+            return validationTimeout;
+        }
+
+        public void setValidationTimeout(Duration validationTimeout) {
+            this.validationTimeout = validationTimeout;
+        }
+
+        public String getMandateRef() {
+            return mandateRef;
+        }
+
+        public void setMandateRef(String mandateRef) {
+            this.mandateRef = mandateRef;
+        }
+
+        public String getAgentId() {
+            return agentId;
+        }
+
+        public void setAgentId(String agentId) {
+            this.agentId = agentId;
+        }
+
+        public String getAgentName() {
+            return agentName;
+        }
+
+        public void setAgentName(String agentName) {
+            this.agentName = agentName;
+        }
+
+        public String getMandateExpiry() {
+            return mandateExpiry;
+        }
+
+        public void setMandateExpiry(String mandateExpiry) {
+            this.mandateExpiry = mandateExpiry;
+        }
+
+        public BigDecimal getPerTransactionLimit() {
+            return perTransactionLimit;
+        }
+
+        public void setPerTransactionLimit(BigDecimal perTransactionLimit) {
+            this.perTransactionLimit = perTransactionLimit;
+        }
+
+        public BigDecimal getDailyLimit() {
+            return dailyLimit;
+        }
+
+        public void setDailyLimit(BigDecimal dailyLimit) {
+            this.dailyLimit = dailyLimit;
         }
     }
 

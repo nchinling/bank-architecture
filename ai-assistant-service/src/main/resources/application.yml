@@ -34,6 +34,39 @@ ai:
   sandbox-key: ${AI_SANDBOX_KEY:demo-key-123}
   gateway:
     base-url: ${AI_GATEWAY_BASE_URL:http://localhost:8081/api/v1}
+  # SAFR (Safeguards for Agentic Finance at Runtime) client config. Every guarded
+  # agent action (the five reads and the transfer) is routed through SAFR and fails
+  # closed. SAFR runs on port 8090 and the validate endpoint lives under /api/v1, so
+  # the base URL already includes /api/v1 (the client appends /validate). The agent
+  # credential is a secret sourced from the environment and never logged. The
+  # validation timeout defaults to 5s and is bounded 1..30s. The mandate reference is
+  # the agent's single configured mandate presented on every Validation_Request.
+  safr:
+    base-url: ${AI_SAFR_BASE_URL:http://localhost:8090/api/v1}
+    # Optional: bootstrap can issue and hold the credential itself. When blank and the
+    # agent id is already registered, AgentBootstrap mints a fresh agent id (SAFR only
+    # returns a credential once). The credential is a secret and is never logged.
+    agent-credential: ${AI_SAFR_AGENT_CREDENTIAL:}
+    validation-timeout: ${AI_SAFR_VALIDATION_TIMEOUT:PT5S}
+    # DEPRECATED/UNUSED: a single fixed mandate reference is no longer sent on guarded
+    # calls. Each guarded action validates against the requesting user's own mandate
+    # (SAFR resolves it by userId+agentId). The key is retained only for binding
+    # backward-compatibility and is never read on the request path.
+    mandate-ref: ${AI_SAFR_MANDATE_REF:}
+    # Agent registration + boundary policy applied once on startup by AgentBootstrap.
+    agent-id: ${AI_SAFR_AGENT_ID:agent-ai-assistant}
+    agent-name: ${AI_SAFR_AGENT_NAME:RP Digital Bank AI Assistant}
+    # ISO-8601 period a signed consent mandate stays valid (parsed at sign time).
+    mandate-expiry: ${AI_SAFR_MANDATE_EXPIRY:P3M}
+    # Agent SAFR boundary limits (SGD), applied idempotently on bootstrap.
+    per-transaction-limit: ${AI_SAFR_PER_TX_LIMIT:500}
+    daily-limit: ${AI_SAFR_DAILY_LIMIT:2000}
+    # Integration model. TRUE (the default) routes every guarded banking call
+    # through SAFR's proxy endpoint POST /proxy/execute: SAFR validates ONCE and,
+    # on APPROVED, forwards the call to the bank gateway itself and returns the bank
+    # payload (the single-path "proxy model"). FALSE falls back to the legacy direct
+    # GatewayBankingApiClient. Exactly one BankingApiClient bean is active either way.
+    proxy-enabled: ${AI_SAFR_PROXY_ENABLED:true}
   openai:
     api-key: ${OPENAI_API_KEY:}
     base-url: ${OPENAI_BASE_URL:https://api.openai.com/v1}

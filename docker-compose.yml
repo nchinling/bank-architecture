@@ -1,4 +1,4 @@
-﻿# One-command startup for the whole sandbox (optional convenience over native-first).
+# One-command startup for the whole sandbox (optional convenience over native-first).
 # Usage:  docker compose up --build
 #
 # Note on issuer-uri: services validate the JWT "iss" claim against the issuer.
@@ -94,11 +94,20 @@ services:
       # one connection. The poller is resilient to the table not existing yet
       # (payment-service startup lag): it skips the cycle and retries on the next tick.
       OUTBOX_SCHEMA: sandbox_payment
+      # Open-account dual-write target (PaymentMirrorClient). Inside the Docker network
+      # payment-service is reachable by its service name, not "localhost" (which would
+      # resolve to this account-service container and refuse the connection -> the mirror
+      # call fails with a transport error mapped to 502 MIRROR_UNAVAILABLE).
+      PAYMENT_INTERNAL_URL: http://payment-service:8085
     depends_on:
       mysql:
         condition: service_healthy
       keycloak:
         condition: service_healthy
+      # The open-account dual-write calls payment-service's /internal/accounts, so it
+      # must be on the network before account-service serves opens.
+      payment-service:
+        condition: service_started
     ports:
       - "8083:8083"
 
@@ -157,6 +166,14 @@ services:
       # Sandbox API key the gateway requires on the X-Sandbox-Key header (matches
       # the demo key configured in the gateway's application.yml).
       AI_SANDBOX_KEY: demo-key-123
+      # SAFR runtime validation. The agent routes every guarded action through SAFR and
+      # fails closed. On the compose network SAFR is reachable by its service name "safr"
+      # (NOT localhost). The agent credential + mandate reference are produced by seeding
+      # SAFR (scripts/seed-safr.ps1) and pasted into .env; empty by default so an unseeded
+      # run fails closed. SAFR holds state in memory, so re-seed after any SAFR restart.
+      AI_SAFR_BASE_URL: http://safr:8090/api/v1
+      AI_SAFR_AGENT_CREDENTIAL: ${AI_SAFR_AGENT_CREDENTIAL:-}
+      AI_SAFR_MANDATE_REF: ${AI_SAFR_MANDATE_REF:-}
       AI_MODEL: ${AI_MODEL:-gpt-4o-mini}
       # Phase 2 (transfers) - OFF by default. Set AI_TRANSFERS_ENABLED=true and a strong,
       # stable AI_CONFIRMATION_SECRET in the host env / .env to enable the propose+confirm
@@ -167,6 +184,8 @@ services:
       keycloak:
         condition: service_healthy
       gateway:
+        condition: service_started
+      safr:
         condition: service_started
     ports:
       - "8086:8086"
@@ -190,3 +209,29 @@ services:
       - payment-service
     ports:
       - "8081:8081"
+
+  safr:
+    # SAFR (Safeguards for Agentic Finance at Runtime) is a sibling project at ../safr,
+    # outside this monorepo, so the build context points there (its own Dockerfile builds
+    # a Java 25 / Spring Boot fat jar). No database and no DB_* env: SAFR derives every
+    # decision solely from its own in-memory simulated stores and configuration. It never
+    # calls the banking gateway. Swagger UI (operator surface) is at :8090/swagger-ui.html.
+    build:
+      context: ../safr
+      dockerfile: Dockerfile
+    environment:
+      # PROXY model: SAFR forwards APPROVED guarded actions to the gateway. Inside the
+      # compose network the gateway is its service name "gateway", not localhost (which
+      # inside this container would be SAFR itself).
+      SAFR_GATEWAY_BASE_URL: http://gateway:8081/api/v1
+      SAFR_GATEWAY_SANDBOX_KEY: demo-key-123
+    depends_on:
+      - gateway
+    ports:
+      - "8090:8090"
+    healthcheck:
+      test: ["CMD", "sh", "-c", "wget -qO- http://localhost:8090/actuator/health | grep -q UP"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 40s

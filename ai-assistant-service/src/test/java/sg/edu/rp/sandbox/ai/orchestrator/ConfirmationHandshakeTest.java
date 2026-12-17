@@ -142,6 +142,55 @@ class ConfirmationHandshakeTest {
         assertThat(response.type()).isEqualTo("error");
     }
 
+    /**
+     * Proxy model: a SAFR rejection is modelled by the SAFR-proxy banking stub returning a
+     * {@code TransferResult(403, "REJECTED", ...)} (the proxy client's rejection shape). The
+     * orchestrator surfaces it as a SAFR-blocked error. In the proxy model the single call
+     * IS the SAFR-proxying makeTransfer, so the old "makeTransfer not called on SAFR reject"
+     * invariant no longer applies; the observable invariant is the blocked user-facing
+     * outcome (naming SAFR + reason codes).
+     */
+    @Test
+    void safrRejectedTransferSurfacedAsBlockedWithReasonCodes() {
+        AiProperties props = transfersEnabled();
+        StubBankingApiClient banking = new StubBankingApiClient()
+                .withTransferResult(new TransferResult(403, "REJECTED",
+                        DefaultChatOrchestrator.SAFR_BLOCKED_PREFIX
+                                + "DAILY_LIMIT_EXCEEDED, VELOCITY_EXCEEDED."));
+        DefaultChatOrchestrator orchestrator =
+                OrchestratorTestSupport.orchestrator(new StubLlmClient(), banking, props);
+        String tok = validTokenFor(props, "ACC-1001");
+
+        ChatResponse response = orchestrator.handle(
+                new ChatRequest(null, List.of(), new ConfirmationDecision(tok, true)), token, SUBJECT);
+
+        assertThat(response.type()).isEqualTo("error");
+        assertThat(response.reply()).startsWith(DefaultChatOrchestrator.SAFR_BLOCKED_PREFIX);
+        assertThat(response.reply()).contains("DAILY_LIMIT_EXCEEDED", "VELOCITY_EXCEEDED");
+    }
+
+    /**
+     * Proxy model: an unavailable/unparseable/timeout SAFR is modelled by the proxy banking
+     * stub returning {@code TransferResult(503, "UNAVAILABLE", ...)}. The orchestrator fails
+     * closed with the canonical SAFR-unavailable message and moves no money.
+     */
+    @Test
+    void safrUnavailableTransferSurfacedAsNotValidated() {
+        AiProperties props = transfersEnabled();
+        StubBankingApiClient banking = new StubBankingApiClient()
+                .withTransferResult(new TransferResult(503, "UNAVAILABLE",
+                        "Your transfer could not be validated by SAFR and was not executed. Please try again."));
+        DefaultChatOrchestrator orchestrator =
+                OrchestratorTestSupport.orchestrator(new StubLlmClient(), banking, props);
+        String tok = validTokenFor(props, "ACC-1001");
+
+        ChatResponse response = orchestrator.handle(
+                new ChatRequest(null, List.of(), new ConfirmationDecision(tok, true)), token, SUBJECT);
+
+        assertThat(response.type()).isEqualTo("error");
+        assertThat(response.reply()).isEqualTo(DefaultChatOrchestrator.SAFR_UNAVAILABLE_MESSAGE);
+    }
+
     @Test
     void heldTransfer202SurfacedAsNotApplied() {
         assertOutcomeSurfaced(202, "AML_HELD", "held for review");

@@ -25,9 +25,23 @@ import java.util.List;
  *       <em>error</em> result (never an exception).</li>
  *   <li>Malformed or missing arguments yield a tool error result, not an
  *       exception, so the loop can continue and the model can re-ask.</li>
- *   <li>Gateway failures ({@link BankingApiException}) are surfaced as tool error
+ *   <li>Banking failures ({@link BankingApiException}) are surfaced as tool error
  *       results carrying the plain-language message.</li>
  * </ul>
+ *
+ * <p><strong>SAFR guard (proxy model).</strong> SAFR validation is no longer a
+ * separate pre-check here. The active {@link BankingApiClient} is
+ * {@code SafrProxyBankingApiClient}, which routes every read through SAFR's
+ * {@code POST /proxy/execute}: SAFR validates once and, on APPROVED, forwards the
+ * call to the bank and returns the payload. A SAFR rejection or an unavailable SAFR
+ * therefore arrives here as a {@link BankingApiException} (403 BLOCKED_BY_SAFR with
+ * the reason codes, or 503 SAFR_UNAVAILABLE), which the {@code catch} below turns
+ * into a blocked tool-error result. The guarded action thus hits SAFR exactly once.
+ *
+ * <p><strong>Ordering.</strong> An unknown tool or malformed/missing arguments return a
+ * tool error <em>before</em> any banking call - there is no point proxying a call that
+ * cannot be dispatched. A well-formed known read tool is dispatched straight to the
+ * SAFR-proxying banking client.
  */
 @Component
 public class ToolDispatcher {
@@ -50,12 +64,19 @@ public class ToolDispatcher {
     }
 
     /**
-     * Dispatch one tool call on-behalf-of the given token.
+     * Dispatch one tool call on-behalf-of the given token. The underlying banking
+     * client is the SAFR proxy, so the single guarded call is validated-and-forwarded
+     * by SAFR; a SAFR block/unavailable surfaces as a {@link BankingApiException} and
+     * becomes a blocked tool-error result.
      *
-     * @return a {@link ToolResult}, always non-null; errors are represented as
-     *         error results rather than thrown exceptions.
+     * @param call    the model's tool call (name + JSON arguments)
+     * @param token   the banking access token (the user JWT) forwarded via SAFR
+     * @param subject the verified JWT subject (retained for signature compatibility and
+     *                observability; the proxy client derives the SAFR userId itself)
+     * @return a {@link ToolResult}, always non-null; errors (including SAFR blocks) are
+     *         represented as error results rather than thrown exceptions.
      */
-    public ToolResult dispatch(LlmToolCall call, AccessToken token) {
+    public ToolResult dispatch(LlmToolCall call, AccessToken token, String subject) {
         String name = call.name();
         if (name == null || !registry.isPhase1Tool(name)) {
             return ToolResult.error(call.id(), name,
@@ -87,7 +108,9 @@ public class ToolDispatcher {
                 default -> ToolResult.error(call.id(), name, "Unhandled tool: " + name);
             };
         } catch (BankingApiException ex) {
-            // Surface a plain-language error to the model; do not throw.
+            // Surface a plain-language error to the model; do not throw. A SAFR block
+            // arrives here as a 403 BLOCKED_BY_SAFR carrying the reason codes, and an
+            // unavailable SAFR as a 503 SAFR_UNAVAILABLE - both become blocked results.
             return ToolResult.error(call.id(), name, ex.getMessage());
         } catch (Exception ex) {
             log.warn("Tool {} failed unexpectedly: {}", name, ex.getClass().getSimpleName());
