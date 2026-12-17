@@ -6,19 +6,17 @@ import org.junit.jupiter.api.Test;
 import sg.edu.rp.sandbox.ai.banking.AccessToken;
 import sg.edu.rp.sandbox.ai.banking.StubBankingApiClient;
 import sg.edu.rp.sandbox.ai.categorize.StubCategorizationService;
-import sg.edu.rp.sandbox.ai.config.AiProperties;
 import sg.edu.rp.sandbox.ai.dto.SpendingCategory;
 import sg.edu.rp.sandbox.ai.llm.LlmToolCall;
-import sg.edu.rp.sandbox.ai.safr.StubSafrClient;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
 /**
  * Task 5.4 - unit tests for tool argument parsing and dispatch mapping.
  *
- * <p>Each read is validated by SAFR before the gateway is called. These tests wire an
- * approving {@link StubSafrClient} (the default), so the existing assertions (gateway
- * called, data returned) still hold - SAFR approving is the precondition for the read.
+ * <p>Proxy model: there is no separate SAFR pre-check. The {@link StubBankingApiClient}
+ * is the SAFR-proxy seam, so a returned read models "SAFR approved and forwarded" and a
+ * forced error models a SAFR block / unavailable SAFR (surfaced as a tool-error result).
  */
 class ToolDispatcherTest {
 
@@ -26,7 +24,6 @@ class ToolDispatcherTest {
 
     private StubBankingApiClient banking;
     private StubCategorizationService categorizer;
-    private StubSafrClient safr;
     private ToolDispatcher dispatcher;
     private final AccessToken token = AccessToken.of("user-token-abc");
 
@@ -34,9 +31,8 @@ class ToolDispatcherTest {
     void setUp() {
         banking = new StubBankingApiClient();
         categorizer = new StubCategorizationService().withFixedCategory(SpendingCategory.FOOD_AND_DINING);
-        safr = new StubSafrClient();
         dispatcher = new ToolDispatcher(new ToolRegistry(), banking, categorizer,
-                new ObjectMapper().findAndRegisterModules(), safr, new AiProperties());
+                new ObjectMapper().findAndRegisterModules());
     }
 
     @Test
@@ -121,5 +117,37 @@ class ToolDispatcherTest {
 
         assertThat(result.error()).isTrue();
         assertThat(result.content()).contains("isn't one of yours");
+    }
+
+    /**
+     * Proxy model: a SAFR rejection on a read is modelled by the SAFR-proxy banking stub
+     * throwing a 403 that names SAFR and lists the reason codes (the proxy client's
+     * BLOCKED_BY_SAFR mapping). The dispatcher turns it into a blocked tool-error result.
+     */
+    @Test
+    void safrBlockedReadBecomesBlockedToolError() {
+        banking.forceStatus(403, "BLOCKED_BY_SAFR",
+                "The requested action was blocked by SAFR. Reason code(s): MANDATE_MISSING.");
+        ToolResult result = dispatcher.dispatch(
+                new LlmToolCall("c9", "getAccounts", "{}"), token, SUBJECT);
+
+        assertThat(result.error()).isTrue();
+        assertThat(result.content()).contains("blocked by SAFR");
+        assertThat(result.content()).contains("MANDATE_MISSING");
+    }
+
+    /**
+     * Proxy model: an unavailable SAFR on a read is modelled by the proxy banking stub
+     * throwing 503 SAFR_UNAVAILABLE; the dispatcher surfaces a blocked tool-error result.
+     */
+    @Test
+    void safrUnavailableReadBecomesBlockedToolError() {
+        banking.forceStatus(503, "SAFR_UNAVAILABLE",
+                "The requested action could not be validated by SAFR and was not completed.");
+        ToolResult result = dispatcher.dispatch(
+                new LlmToolCall("c10", "getAccounts", "{}"), token, SUBJECT);
+
+        assertThat(result.error()).isTrue();
+        assertThat(result.content()).contains("could not be validated by SAFR");
     }
 }

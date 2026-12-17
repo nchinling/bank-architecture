@@ -7,6 +7,7 @@ import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import sg.edu.rp.sandbox.ai.safr.SafrAdminException;
 import sg.edu.rp.sandbox.common.error.ApiError;
 
 import java.time.Instant;
@@ -33,6 +34,21 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handleUnreadable(HttpMessageNotReadableException ex,
                                                      HttpServletRequest req) {
         return badRequest("MALFORMED_REQUEST", "The request body could not be read.", req);
+    }
+
+    /**
+     * SAFR admin surface unreachable / not bootstrapped during a consent operation.
+     * The broker fails closed (no consent recorded) and surfaces a 503 with the standard
+     * error shape. The exception message never contains secrets (by construction in
+     * {@link SafrAdminException}), but a fixed user-facing message is returned here so no
+     * internal detail leaks.
+     */
+    @ExceptionHandler(SafrAdminException.class)
+    public ResponseEntity<ApiError> handleSafrUnavailable(SafrAdminException ex,
+                                                          HttpServletRequest req) {
+        return ResponseEntity.status(HttpStatus.SERVICE_UNAVAILABLE).body(new ApiError(
+                Instant.now(), HttpStatus.SERVICE_UNAVAILABLE.value(), "SAFR_UNAVAILABLE",
+                "Consent is temporarily unavailable, please try again.", req.getRequestURI()));
     }
 
     private ResponseEntity<ApiError> badRequest(String code, String message, HttpServletRequest req) {

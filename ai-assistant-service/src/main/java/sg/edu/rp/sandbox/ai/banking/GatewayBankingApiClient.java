@@ -4,6 +4,7 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.http.client.SimpleClientHttpRequestFactory;
@@ -33,6 +34,7 @@ import java.util.List;
  * logged.
  */
 @Component
+@ConditionalOnProperty(name = "ai.safr.proxy-enabled", havingValue = "false")
 public class GatewayBankingApiClient implements BankingApiClient {
 
     private static final Logger log = LoggerFactory.getLogger(GatewayBankingApiClient.class);

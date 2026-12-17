@@ -3,6 +3,7 @@ package sg.edu.rp.sandbox.ai.config;
 import org.springframework.boot.context.properties.ConfigurationProperties;
 import org.springframework.boot.context.properties.NestedConfigurationProperty;
 
+import java.math.BigDecimal;
 import java.time.Duration;
 
 /**
@@ -173,13 +174,69 @@ public class AiProperties {
         private Duration validationTimeout = Duration.ofSeconds(5);
 
         /**
-         * The agent's configured mandate reference, sent on every
-         * {@code Validation_Request} (Requirements 16.2, 16.6). The AI agent has no
-         * existing mandate concept, so this is a single configured reference the agent
-         * presents for all requests; empty by default and sourced from the environment.
-         * Tasks 18.1/18.2 read this when building requests.
+         * @deprecated As of the agent-consent-broker feature, a single fixed mandate
+         *     reference is no longer sent on guarded calls. Each guarded action now
+         *     validates against the <em>requesting user's own</em> mandate: the proxy
+         *     request carries no {@code mandateRef}, so SAFR resolves the active mandate
+         *     by {@code (userId, agentId)} via its {@code findActive} path (Requirement
+         *     6.2). The field is retained only for configuration-binding backward
+         *     compatibility ({@code ai.safr.mandate-ref}) and is never read on the
+         *     request path.
          */
+        @Deprecated
         private String mandateRef = "";
+
+        /**
+         * The agent id this service registers with (and operates as) in SAFR. Default
+         * {@code agent-ai-assistant}. On startup {@code AgentBootstrap} ensures an agent
+         * with this id exists; the resolved id (which may differ when a fresh id is
+         * minted after a restart) is held in {@code AgentIdentity}.
+         */
+        private String agentId = "agent-ai-assistant";
+
+        /**
+         * Human-readable agent name sent on registration ({@code POST /admin/agents}).
+         * Default {@code RP Digital Bank AI Assistant}.
+         */
+        private String agentName = "RP Digital Bank AI Assistant";
+
+        /**
+         * How long a signed consent mandate is valid, measured from the moment of
+         * consent. Default {@code P3M} (three months). Held as an ISO-8601 period
+         * <em>string</em> (e.g. {@code P3M}, {@code P90D}) and parsed with
+         * {@link java.time.Period#parse(CharSequence)} at the point of use (mandate
+         * signing, a part-2 concern), so a malformed override surfaces there rather
+         * than at binding time.
+         */
+        private String mandateExpiry = "P3M";
+
+        /**
+         * The agent's SAFR boundary per-transaction limit, in the account currency
+         * (SGD). Default {@code 500}. Applied idempotently on bootstrap via
+         * {@code PUT /admin/agents/{id}/boundary}.
+         */
+        private BigDecimal perTransactionLimit = new BigDecimal("500");
+
+        /**
+         * The agent's SAFR boundary daily cumulative limit, in the account currency
+         * (SGD). Default {@code 2000}. Applied idempotently on bootstrap via
+         * {@code PUT /admin/agents/{id}/boundary}.
+         */
+        private BigDecimal dailyLimit = new BigDecimal("2000");
+
+        /**
+         * Selects the SAFR integration model. When {@code true} (the default), the
+         * agent routes every guarded banking call through SAFR's proxy endpoint
+         * {@code POST /proxy/execute}: SAFR validates and, on APPROVED, forwards the
+         * call to the bank gateway itself and returns the bank payload. This is the
+         * single-validation "proxy model" and makes {@code SafrProxyBankingApiClient}
+         * the active {@link sg.edu.rp.sandbox.ai.banking.BankingApiClient}. When
+         * {@code false}, the legacy direct-to-gateway {@code GatewayBankingApiClient}
+         * is used instead (the old "advisor" model where the agent called the bank
+         * itself). Exactly one {@code BankingApiClient} bean is active for either value
+         * (see the {@code @ConditionalOnProperty} annotations on the two clients).
+         */
+        private boolean proxyEnabled = true;
 
         public String getBaseUrl() {
             return baseUrl;
@@ -187,6 +244,14 @@ public class AiProperties {
 
         public void setBaseUrl(String baseUrl) {
             this.baseUrl = baseUrl;
+        }
+
+        public boolean isProxyEnabled() {
+            return proxyEnabled;
+        }
+
+        public void setProxyEnabled(boolean proxyEnabled) {
+            this.proxyEnabled = proxyEnabled;
         }
 
         public String getAgentCredential() {
@@ -211,6 +276,46 @@ public class AiProperties {
 
         public void setMandateRef(String mandateRef) {
             this.mandateRef = mandateRef;
+        }
+
+        public String getAgentId() {
+            return agentId;
+        }
+
+        public void setAgentId(String agentId) {
+            this.agentId = agentId;
+        }
+
+        public String getAgentName() {
+            return agentName;
+        }
+
+        public void setAgentName(String agentName) {
+            this.agentName = agentName;
+        }
+
+        public String getMandateExpiry() {
+            return mandateExpiry;
+        }
+
+        public void setMandateExpiry(String mandateExpiry) {
+            this.mandateExpiry = mandateExpiry;
+        }
+
+        public BigDecimal getPerTransactionLimit() {
+            return perTransactionLimit;
+        }
+
+        public void setPerTransactionLimit(BigDecimal perTransactionLimit) {
+            this.perTransactionLimit = perTransactionLimit;
+        }
+
+        public BigDecimal getDailyLimit() {
+            return dailyLimit;
+        }
+
+        public void setDailyLimit(BigDecimal dailyLimit) {
+            this.dailyLimit = dailyLimit;
         }
     }
 

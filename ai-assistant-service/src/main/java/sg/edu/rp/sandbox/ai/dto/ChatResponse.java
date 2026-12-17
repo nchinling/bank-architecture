@@ -39,4 +39,14 @@ public record ChatResponse(
     public static ChatResponse error(String reply) {
         return new ChatResponse("error", reply, null, null, null, null, List.of());
     }
+
+    /**
+     * A turn gated on missing consent (Requirement 5.1): the user has no active mandate,
+     * so no guarded action runs. The machine-readable {@code type} is
+     * {@code "consent_required"} so the UI can detect it and prompt the user to opt in;
+     * the HTTP status remains 200.
+     */
+    public static ChatResponse consentRequired(String reply) {
+        return new ChatResponse("consent_required", reply, null, null, null, null, List.of());
+    }
 }

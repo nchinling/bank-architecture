@@ -6,8 +6,8 @@ import sg.edu.rp.sandbox.ai.banking.StubBankingApiClient;
 import sg.edu.rp.sandbox.ai.categorize.StubCategorizationService;
 import sg.edu.rp.sandbox.ai.confirm.ConfirmationTokenService;
 import sg.edu.rp.sandbox.ai.config.AiProperties;
+import sg.edu.rp.sandbox.ai.consent.ConsentChecker;
 import sg.edu.rp.sandbox.ai.llm.LlmClient;
-import sg.edu.rp.sandbox.ai.safr.StubSafrClient;
 import sg.edu.rp.sandbox.ai.tools.ToolDispatcher;
 import sg.edu.rp.sandbox.ai.tools.ToolRegistry;
 
@@ -57,27 +57,31 @@ final class OrchestratorTestSupport {
         return orchestrator(llm, banking, properties(maxIterations));
     }
 
-    /** Orchestrator with explicit properties (so tests can enable transfers). */
+    /**
+     * Orchestrator with explicit properties (so tests can enable transfers).
+     *
+     * <p>Proxy model: there is no separate SAFR client seam any more. The
+     * {@link StubBankingApiClient} <em>is</em> the SAFR-proxy seam - a read/transfer it
+     * returns models "SAFR approved and forwarded", and a forced error/transfer outcome
+     * models a SAFR block or an unavailable SAFR. Both the dispatcher and the orchestrator
+     * share the same banking stub, so a single call represents the one SAFR round trip.
+     */
     static DefaultChatOrchestrator orchestrator(LlmClient llm, StubBankingApiClient banking,
                                                 AiProperties props) {
-        return orchestrator(llm, banking, props, new StubSafrClient());
+        ToolRegistry registry = new ToolRegistry();
+        ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
+        ToolDispatcher dispatcher = new ToolDispatcher(registry, banking,
+                new StubCategorizationService(), mapper);
+        ConfirmationTokenService tokenService = confirmationTokenService(props);
+        return new DefaultChatOrchestrator(llm, dispatcher, registry,
+                systemPromptProvider(), props, banking, tokenService, CONSENTED, mapper);
     }
 
     /**
-     * Orchestrator with an explicit {@link StubSafrClient} so tests can force the
-     * SAFR outcome (default: APPROVED, which keeps the existing confirmed-transfer
-     * tests reaching {@code makeTransfer}).
+     * Stub {@link ConsentChecker} that always reports the user as consented and makes no
+     * network call, so the consent gate (Requirement 5) is a no-op in orchestrator
+     * unit/property tests - which assert the normal chat/confirmation behaviour for a
+     * user who has already opted in.
      */
-    static DefaultChatOrchestrator orchestrator(LlmClient llm, StubBankingApiClient banking,
-                                                AiProperties props, StubSafrClient safrClient) {
-        ToolRegistry registry = new ToolRegistry();
-        ObjectMapper mapper = new ObjectMapper().findAndRegisterModules();
-        // The dispatcher is guarded by the same SAFR stub the orchestrator uses, so reads
-        // are genuinely validated (default: APPROVED) before reaching the banking stub.
-        ToolDispatcher dispatcher = new ToolDispatcher(registry, banking,
-                new StubCategorizationService(), mapper, safrClient, props);
-        ConfirmationTokenService tokenService = confirmationTokenService(props);
-        return new DefaultChatOrchestrator(llm, dispatcher, registry,
-                systemPromptProvider(), props, banking, tokenService, mapper, safrClient);
-    }
+    static final ConsentChecker CONSENTED = userId -> true;
 }

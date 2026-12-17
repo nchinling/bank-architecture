@@ -15,6 +15,7 @@ import sg.edu.rp.sandbox.ai.banking.BankingApiClient;
 import sg.edu.rp.sandbox.ai.banking.StubBankingApiClient;
 import sg.edu.rp.sandbox.ai.categorize.CategorizationService;
 import sg.edu.rp.sandbox.ai.categorize.StubCategorizationService;
+import sg.edu.rp.sandbox.ai.consent.ConsentChecker;
 import sg.edu.rp.sandbox.ai.llm.LlmClient;
 import sg.edu.rp.sandbox.ai.llm.StubLlmClient;
 import sg.edu.rp.sandbox.ai.safr.SafrClient;
@@ -94,6 +95,18 @@ class ChatControllerWebTest {
             // read reaches the stubbed banking gateway and the grounded reply assertion
             // holds - no network I/O, mirroring the other stub seams.
             return new StubSafrClient();
+        }
+
+        @Bean
+        @Primary
+        ConsentChecker stubConsentChecker() {
+            // The consent gate (Requirement 5) runs ahead of the tool loop and would
+            // otherwise call the real ConsentService -> SafrAdminClient against the
+            // fast-fail SAFR base-url, turning this chat turn into a "temporarily
+            // unavailable" error. This @Primary stub reports the user as consented so the
+            // grounded-reply path is exercised meaningfully, with no network I/O - matching
+            // the other stub seams. The real ConsentService bean still backs ConsentController.
+            return userId -> true;
         }
     }
 

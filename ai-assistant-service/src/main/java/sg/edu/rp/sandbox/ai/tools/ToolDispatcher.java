@@ -10,12 +10,8 @@ import sg.edu.rp.sandbox.ai.banking.BankingApiClient;
 import sg.edu.rp.sandbox.ai.banking.BankingApiException;
 import sg.edu.rp.sandbox.ai.banking.Transaction;
 import sg.edu.rp.sandbox.ai.categorize.CategorizationService;
-import sg.edu.rp.sandbox.ai.config.AiProperties;
 import sg.edu.rp.sandbox.ai.dto.CategorizationResult;
 import sg.edu.rp.sandbox.ai.llm.LlmToolCall;
-import sg.edu.rp.sandbox.ai.safr.SafrClient;
-import sg.edu.rp.sandbox.ai.safr.SafrValidationOutcome;
-import sg.edu.rp.sandbox.ai.safr.ValidationRequest;
 
 import java.util.List;
 
@@ -29,19 +25,23 @@ import java.util.List;
  *       <em>error</em> result (never an exception).</li>
  *   <li>Malformed or missing arguments yield a tool error result, not an
  *       exception, so the loop can continue and the model can re-ask.</li>
- *   <li>Gateway failures ({@link BankingApiException}) are surfaced as tool error
+ *   <li>Banking failures ({@link BankingApiException}) are surfaced as tool error
  *       results carrying the plain-language message.</li>
- *   <li><strong>SAFR guard (fail closed)</strong>: every read action is validated by
- *       {@link SafrClient} <em>before</em> the banking gateway is contacted. The gateway
- *       is reached only on a parseable APPROVED decision; a REJECTED or UNAVAILABLE
- *       outcome returns a blocked tool-error result and makes no gateway call
- *       (Requirements 11.6-11.10, 16.6-16.8).</li>
  * </ul>
  *
+ * <p><strong>SAFR guard (proxy model).</strong> SAFR validation is no longer a
+ * separate pre-check here. The active {@link BankingApiClient} is
+ * {@code SafrProxyBankingApiClient}, which routes every read through SAFR's
+ * {@code POST /proxy/execute}: SAFR validates once and, on APPROVED, forwards the
+ * call to the bank and returns the payload. A SAFR rejection or an unavailable SAFR
+ * therefore arrives here as a {@link BankingApiException} (403 BLOCKED_BY_SAFR with
+ * the reason codes, or 503 SAFR_UNAVAILABLE), which the {@code catch} below turns
+ * into a blocked tool-error result. The guarded action thus hits SAFR exactly once.
+ *
  * <p><strong>Ordering.</strong> An unknown tool or malformed/missing arguments return a
- * tool error <em>before</em> any SAFR call - there is no point validating a call that
- * cannot be dispatched. A well-formed known read tool is validated with SAFR and only
- * reaches the gateway on APPROVED.
+ * tool error <em>before</em> any banking call - there is no point proxying a call that
+ * cannot be dispatched. A well-formed known read tool is dispatched straight to the
+ * SAFR-proxying banking client.
  */
 @Component
 public class ToolDispatcher {
@@ -52,31 +52,27 @@ public class ToolDispatcher {
     private final BankingApiClient bankingApiClient;
     private final CategorizationService categorizationService;
     private final ObjectMapper objectMapper;
-    private final SafrClient safrClient;
-    private final AiProperties properties;
 
     public ToolDispatcher(ToolRegistry registry,
                           BankingApiClient bankingApiClient,
                           CategorizationService categorizationService,
-                          ObjectMapper objectMapper,
-                          SafrClient safrClient,
-                          AiProperties properties) {
+                          ObjectMapper objectMapper) {
         this.registry = registry;
         this.bankingApiClient = bankingApiClient;
         this.categorizationService = categorizationService;
         this.objectMapper = objectMapper;
-        this.safrClient = safrClient;
-        this.properties = properties;
     }
 
     /**
-     * Dispatch one tool call on-behalf-of the given token, guarded by SAFR.
+     * Dispatch one tool call on-behalf-of the given token. The underlying banking
+     * client is the SAFR proxy, so the single guarded call is validated-and-forwarded
+     * by SAFR; a SAFR block/unavailable surfaces as a {@link BankingApiException} and
+     * becomes a blocked tool-error result.
      *
      * @param call    the model's tool call (name + JSON arguments)
-     * @param token   the banking access token used for the gateway read, once approved
-     * @param subject the verified JWT subject, sent to SAFR as the user identity
-     *                (Requirements 16.6). When {@code null} the request still carries a
-     *                null userId and fails closed through SAFR like any other read.
+     * @param token   the banking access token (the user JWT) forwarded via SAFR
+     * @param subject the verified JWT subject (retained for signature compatibility and
+     *                observability; the proxy client derives the SAFR userId itself)
      * @return a {@link ToolResult}, always non-null; errors (including SAFR blocks) are
      *         represented as error results rather than thrown exceptions.
      */
@@ -100,34 +96,6 @@ public class ToolDispatcher {
             return ToolResult.error(call.id(), name, "Malformed tool arguments: not valid JSON.");
         }
 
-        // SAFR guard (fail closed). The read action is validated BEFORE any gateway call;
-        // only a parseable APPROVED decision proceeds to the switch below (Req 11.6-11.10,
-        // 16.6-16.8). For categorizeSpending, SAFR validates the categorizeSpending action
-        // exactly once - the model asked for categorizeSpending, so the underlying
-        // getTransactions fetch is part of that single approved action and is not validated
-        // separately (Req 16.6/16.7).
-        SafrValidationOutcome outcome = safrClient.validate(buildReadValidationRequest(name, subject));
-        switch (outcome.status()) {
-            case APPROVED -> {
-                // fall through to the gateway dispatch below (the only path that reads).
-            }
-            case REJECTED -> {
-                // Name SAFR and list every reason code so the model can tell the user
-                // why the read was blocked (Requirements 11.8, 12.4).
-                return ToolResult.error(call.id(), name,
-                        "The requested action " + name + " could not be completed because it was "
-                                + "blocked by SAFR. Reason code(s): "
-                                + String.join(", ", outcome.reasonCodes()) + ".");
-            }
-            case UNAVAILABLE -> {
-                // Timeout / unreachable / unparseable: could not validate, not completed
-                // (Requirements 11.9, 11.10, 12.5).
-                return ToolResult.error(call.id(), name,
-                        "The requested action " + name + " could not be validated by SAFR and was "
-                                + "not completed.");
-            }
-        }
-
         try {
             return switch (name) {
                 case ToolRegistry.GET_CUSTOMER_PROFILE ->
@@ -140,28 +108,14 @@ public class ToolDispatcher {
                 default -> ToolResult.error(call.id(), name, "Unhandled tool: " + name);
             };
         } catch (BankingApiException ex) {
-            // Surface a plain-language error to the model; do not throw.
+            // Surface a plain-language error to the model; do not throw. A SAFR block
+            // arrives here as a 403 BLOCKED_BY_SAFR carrying the reason codes, and an
+            // unavailable SAFR as a 503 SAFR_UNAVAILABLE - both become blocked results.
             return ToolResult.error(call.id(), name, ex.getMessage());
         } catch (Exception ex) {
             log.warn("Tool {} failed unexpectedly: {}", name, ex.getClass().getSimpleName());
             return ToolResult.error(call.id(), name, "The tool could not be completed.");
         }
-    }
-
-    /**
-     * Build the SAFR {@link ValidationRequest} for a read action (Requirement 16.6).
-     * <ul>
-     *   <li>{@code agentCredential} = configured SAFR agent credential (Requirement 16.1)</li>
-     *   <li>{@code userId} = the bound JWT {@code subject} (Requirement 16.6)</li>
-     *   <li>{@code mandateRef} = configured mandate reference (Requirement 16.6)</li>
-     *   <li>{@code action} = the read tool name (e.g. {@code getAccounts})</li>
-     *   <li>{@code transfer} = {@code null} - reads carry no amount/destination (Requirement 16.6)</li>
-     * </ul>
-     */
-    private ValidationRequest buildReadValidationRequest(String action, String subject) {
-        AiProperties.Safr safr = properties.getSafr();
-        return new ValidationRequest(
-                safr.getAgentCredential(), subject, safr.getMandateRef(), action, null);
     }
 
     private ToolResult dispatchGetAccount(LlmToolCall call, AccessToken token, JsonNode args) {

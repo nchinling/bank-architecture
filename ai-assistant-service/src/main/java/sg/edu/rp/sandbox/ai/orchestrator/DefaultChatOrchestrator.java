@@ -11,6 +11,7 @@ import sg.edu.rp.sandbox.ai.banking.BankingApiClient;
 import sg.edu.rp.sandbox.ai.banking.BankingApiException;
 import sg.edu.rp.sandbox.ai.confirm.ConfirmationTokenService;
 import sg.edu.rp.sandbox.ai.config.AiProperties;
+import sg.edu.rp.sandbox.ai.consent.ConsentChecker;
 import sg.edu.rp.sandbox.ai.dto.ChatMessage;
 import sg.edu.rp.sandbox.ai.dto.ChatRequest;
 import sg.edu.rp.sandbox.ai.dto.ChatResponse;
@@ -25,10 +26,6 @@ import sg.edu.rp.sandbox.ai.llm.LlmRequest;
 import sg.edu.rp.sandbox.ai.llm.LlmResponse;
 import sg.edu.rp.sandbox.ai.llm.LlmToolCall;
 import sg.edu.rp.sandbox.ai.llm.TokenUsage;
-import sg.edu.rp.sandbox.ai.safr.SafrClient;
-import sg.edu.rp.sandbox.ai.safr.TransferDetails;
-import sg.edu.rp.sandbox.ai.safr.ValidationRequest;
-import sg.edu.rp.sandbox.ai.safr.SafrValidationOutcome;
 import sg.edu.rp.sandbox.ai.tools.ToolDispatcher;
 import sg.edu.rp.sandbox.ai.tools.ToolRegistry;
 import sg.edu.rp.sandbox.ai.tools.ToolResult;
@@ -93,6 +90,17 @@ public class DefaultChatOrchestrator implements ChatOrchestrator {
      */
     static final String SAFR_UNAVAILABLE_MESSAGE =
             "Your transfer could not be validated by SAFR and was not executed. Please try again.";
+    /**
+     * User-facing message when the consent check itself could not be completed (SAFR
+     * unreachable / agent not bootstrapped). The turn fails closed - no guarded action
+     * runs - and the user is asked to retry rather than silently allowed (design:
+     * "temporarily unavailable" on a consent-check error).
+     */
+    static final String CONSENT_CHECK_UNAVAILABLE_MESSAGE =
+            "The assistant is temporarily unavailable, please try again.";
+    /** User-facing prompt returned when the user has not yet consented (Requirement 5.1). */
+    static final String CONSENT_REQUIRED_MESSAGE =
+            "Please review and accept the assistant terms to continue.";
 
     private final LlmClient llmClient;
     private final ToolDispatcher toolDispatcher;
@@ -101,8 +109,8 @@ public class DefaultChatOrchestrator implements ChatOrchestrator {
     private final AiProperties properties;
     private final BankingApiClient bankingApiClient;
     private final ConfirmationTokenService confirmationTokenService;
+    private final ConsentChecker consentChecker;
     private final ObjectMapper objectMapper;
-    private final SafrClient safrClient;
 
     public DefaultChatOrchestrator(LlmClient llmClient,
                                    ToolDispatcher toolDispatcher,
@@ -111,8 +119,8 @@ public class DefaultChatOrchestrator implements ChatOrchestrator {
                                    AiProperties properties,
                                    BankingApiClient bankingApiClient,
                                    ConfirmationTokenService confirmationTokenService,
-                                   ObjectMapper objectMapper,
-                                   SafrClient safrClient) {
+                                   ConsentChecker consentChecker,
+                                   ObjectMapper objectMapper) {
         this.llmClient = llmClient;
         this.toolDispatcher = toolDispatcher;
         this.toolRegistry = toolRegistry;
@@ -120,12 +128,35 @@ public class DefaultChatOrchestrator implements ChatOrchestrator {
         this.properties = properties;
         this.bankingApiClient = bankingApiClient;
         this.confirmationTokenService = confirmationTokenService;
+        this.consentChecker = consentChecker;
         this.objectMapper = objectMapper;
-        this.safrClient = safrClient;
     }
 
     @Override
     public ChatResponse handle(ChatRequest request, AccessToken onBehalfOf, String subject) {
+        // Consent gate (Requirement 5), ahead of message assembly and the confirmation
+        // handshake so BOTH chat turns and transfer confirmations are gated. The check
+        // uses the user's JWT subject. A null subject means no user identity is available
+        // (e.g. some unit tests / non-JWT callers): the gate is skipped and the proxy
+        // still fails closed downstream (MANDATE_MISSING), so no guarded action can run
+        // unauthorized. When a subject is present:
+        //   - consented      -> proceed as today
+        //   - not consented  -> consent_required (HTTP 200), no guarded action
+        //   - check errored   (SAFR down / not bootstrapped) -> fail closed with a
+        //                       "temporarily unavailable" error (never silently allow).
+        if (subject != null) {
+            boolean consented;
+            try {
+                consented = consentChecker.isConsented(subject);
+            } catch (RuntimeException ex) {
+                log.warn("Consent check failed; failing closed: {}", ex.getClass().getSimpleName());
+                return ChatResponse.error(CONSENT_CHECK_UNAVAILABLE_MESSAGE);
+            }
+            if (!consented) {
+                return ChatResponse.consentRequired(CONSENT_REQUIRED_MESSAGE);
+            }
+        }
+
         // A confirmation decision short-circuits the model entirely: the only
         // state-changing path is this backend-gated handshake (Property 2).
         if (!request.hasMessage() && request.confirmation() != null) {
@@ -265,55 +296,81 @@ public class DefaultChatOrchestrator implements ChatOrchestrator {
 
         TransferIntent intent = verified.get();
 
-        // SAFR guard (Requirements 11.1-11.5, 16.3, 16.4, 16.5). The transfer is validated
-        // by SAFR AFTER the confirmation token verifies and BEFORE the banking gateway is
-        // contacted. The gateway is reachable only on a parseable APPROVED decision; every
-        // other outcome (REJECTED / UNAVAILABLE) fails closed with no makeTransfer call.
+        // SAFR guard (proxy model). The transfer is NOT validated by a separate SAFR
+        // pre-check here. The active banking client is the SAFR proxy, so makeTransfer
+        // itself routes the transfer through SAFR's POST /proxy/execute: SAFR validates
+        // once and, on APPROVED, forwards the transfer to the bank and returns the bank
+        // payload. The guarded action therefore hits SAFR exactly once.
         //
-        // Subject binding (Requirement 16.5): the user identity sent to SAFR is the verified
-        // JWT `subject`. `confirmationTokenService.verify(token, subject)` above already
-        // enforces that the token was issued for this same subject - an empty Optional (a
-        // bad/expired/wrong-subject token) already returned CONFIRMATION_EXPIRED_MESSAGE
-        // above with NO SAFR call and NO gateway call. So the bound subject and the subject
-        // SAFR validates against are, by construction, the same value; there is no separate
-        // mismatch branch to add here because the mismatch case cannot reach this point.
-        SafrValidationOutcome outcome = safrClient.validate(buildValidationRequest(intent, subject));
-        switch (outcome.status()) {
-            case APPROVED -> {
-                // fall through to makeTransfer below (the only path that reaches the gateway)
-            }
-            case REJECTED -> {
-                logTurn(new TurnLog(List.of(), 0, TurnLog.Outcome.ANSWERED, TokenUsage.zero()));
-                // Name SAFR and list every reason code from the decision (Requirements 11.3, 12.1).
-                return ChatResponse.error(SAFR_BLOCKED_PREFIX
-                        + String.join(", ", outcome.reasonCodes()) + ".");
-            }
-            case UNAVAILABLE -> {
-                logTurn(new TurnLog(List.of(), 0, TurnLog.Outcome.ANSWERED, TokenUsage.zero()));
-                return ChatResponse.error(SAFR_UNAVAILABLE_MESSAGE);
-            }
-        }
-
+        // Subject binding is unchanged: confirmationTokenService.verify(token, subject)
+        // above already enforced that the token was issued for this same subject - a
+        // bad/expired/wrong-subject token returned CONFIRMATION_EXPIRED_MESSAGE with NO
+        // SAFR call and NO transfer. The proxy client derives the SAFR userId from the
+        // forwarded JWT, which is the same user.
+        //
+        // The TransferResult returned by the proxy client already encodes the SAFR
+        // outcome: REJECTED (403) for a block carrying the reason codes, UNAVAILABLE (503)
+        // for a timeout/unreachable/unparseable SAFR, or the mapped bank outcome on a
+        // forwarded transfer. We translate that into the user-facing message below.
         TransferRequest req = new TransferRequest(
                 intent.fromAccount(), intent.toAccount(), intent.amount(), intent.description());
         TransferResult result;
         try {
             result = bankingApiClient.makeTransfer(onBehalfOf, req);
         } catch (BankingApiException ex) {
-            // Any mapped failure the client chose to raise: surface plainly.
+            // The proxy client does not throw for a SAFR block/unavailable, but a legacy
+            // direct client (proxy-enabled=false) may still raise a mapped failure: surface
+            // it plainly.
             logTurn(new TurnLog(List.of(), 1, TurnLog.Outcome.TOOL_ERROR, TokenUsage.zero()));
             TransferResult failed = new TransferResult(ex.status(), "ERROR", ex.getMessage());
             return new ChatResponse("message", ex.getMessage(), null, null, null, failed, List.of());
         }
+
+        // A SAFR rejection from the proxy client: name SAFR + reason codes (Req 11.3, 12.1).
+        if (isRejectedBySafr(result)) {
+            logTurn(new TurnLog(List.of(), 1, TurnLog.Outcome.TOOL_ERROR, TokenUsage.zero()));
+            return ChatResponse.error(withSafrBlockedPrefix(result.message()));
+        }
+        // SAFR could not validate (timeout / unreachable / unparseable): fail closed.
+        if (isSafrUnavailable(result)) {
+            logTurn(new TurnLog(List.of(), 1, TurnLog.Outcome.TOOL_ERROR, TokenUsage.zero()));
+            return ChatResponse.error(SAFR_UNAVAILABLE_MESSAGE);
+        }
+
         logTurn(new TurnLog(List.of(), 1, TurnLog.Outcome.ANSWERED, TokenUsage.zero()));
-        // The TransferResult object (status + outcome + gateway message) is preserved
-        // unchanged in the response. Only the human-facing `reply` text is enriched: on a
-        // gateway COMPLETED outcome it names the amount and destination account
-        // (Requirement 12.3). For any non-completed gateway outcome (202 held, 422 blocked,
-        // 409 conflict, 403 forbidden, ...) the gateway's own message is surfaced verbatim
-        // so the agent never fabricates a completion the gateway did not report.
+        // The TransferResult object (status + outcome + message) is preserved unchanged in
+        // the response. Only the human-facing `reply` text is enriched: on a COMPLETED
+        // outcome it names the amount and destination account (Requirement 12.3). For any
+        // non-completed outcome (202 held, 422 blocked, 409 conflict, 403 forbidden, ...)
+        // the client's own message is surfaced verbatim so the agent never fabricates a
+        // completion the bank did not report.
         String reply = buildTransferReply(result, intent);
         return new ChatResponse("message", reply, null, null, null, result, List.of());
+    }
+
+    /** A transfer the SAFR proxy reported as blocked by SAFR (403 REJECTED). */
+    private static boolean isRejectedBySafr(TransferResult result) {
+        return result != null && "REJECTED".equalsIgnoreCase(result.outcome());
+    }
+
+    /** A transfer SAFR could not validate (503 UNAVAILABLE): fail closed. */
+    private static boolean isSafrUnavailable(TransferResult result) {
+        return result != null && "UNAVAILABLE".equalsIgnoreCase(result.outcome());
+    }
+
+    /**
+     * Normalise the proxy client's SAFR-rejection message to the canonical
+     * {@link #SAFR_BLOCKED_PREFIX} wording. The proxy client already produces a message
+     * that names SAFR and lists the reason codes; if it ever changed, reusing the prefix
+     * keeps the user-facing wording stable (Requirements 11.3, 12.1).
+     */
+    private static String withSafrBlockedPrefix(String clientMessage) {
+        if (clientMessage != null && clientMessage.startsWith(SAFR_BLOCKED_PREFIX)) {
+            return clientMessage;
+        }
+        return clientMessage != null && !clientMessage.isBlank()
+                ? clientMessage
+                : SAFR_BLOCKED_PREFIX + ".";
     }
 
     /**
@@ -340,31 +397,6 @@ public class DefaultChatOrchestrator implements ChatOrchestrator {
     /** A transfer the banking gateway reported as fully completed (Requirement 12.3). */
     private static boolean isCompleted(TransferResult result) {
         return result != null && "COMPLETED".equalsIgnoreCase(result.outcome());
-    }
-
-    /**
-     * Build the SAFR {@link ValidationRequest} for a confirmed, verified transfer
-     * (Requirements 16.2, 16.4). Field mapping from the agent's {@link TransferIntent}
-     * to SAFR's {@link TransferDetails}:
-     * <ul>
-     *   <li>{@code agentCredential} = configured SAFR agent credential (Requirement 16.1)</li>
-     *   <li>{@code userId} = the bound JWT {@code subject} (Requirement 16.4)</li>
-     *   <li>{@code mandateRef} = configured mandate reference (Requirement 16.2)</li>
-     *   <li>{@code action} = {@code "transfer"}</li>
-     *   <li>{@code transfer.amount} = {@code intent.amount()}</li>
-     *   <li>{@code transfer.currency} = {@code intent.currency()}</li>
-     *   <li>{@code transfer.destinationAccount} = {@code intent.toAccount()} (the payee)</li>
-     *   <li>{@code transfer.code} = {@code intent.description()} (the transfer's free-text
-     *       reference/code; the intent has no separate code field, so the description is
-     *       mapped to SAFR's optional {@code code})</li>
-     * </ul>
-     */
-    private ValidationRequest buildValidationRequest(TransferIntent intent, String subject) {
-        AiProperties.Safr safr = properties.getSafr();
-        TransferDetails details = new TransferDetails(
-                intent.amount(), intent.currency(), intent.toAccount(), intent.description());
-        return new ValidationRequest(
-                safr.getAgentCredential(), subject, safr.getMandateRef(), "transfer", details);
     }
 
     private Account findOwnedAccount(AccessToken onBehalfOf, String accountNumber) {

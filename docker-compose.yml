@@ -219,6 +219,14 @@ services:
     build:
       context: ../safr
       dockerfile: Dockerfile
+    environment:
+      # PROXY model: SAFR forwards APPROVED guarded actions to the gateway. Inside the
+      # compose network the gateway is its service name "gateway", not localhost (which
+      # inside this container would be SAFR itself).
+      SAFR_GATEWAY_BASE_URL: http://gateway:8081/api/v1
+      SAFR_GATEWAY_SANDBOX_KEY: demo-key-123
+    depends_on:
+      - gateway
     ports:
       - "8090:8090"
     healthcheck:
